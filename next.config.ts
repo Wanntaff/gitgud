@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   async headers() {
-    const noCacheHeaders = [
+    const noCacheAndNoIndexHeaders = [
       {
         key: "Cache-Control",
         value: "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
@@ -26,16 +26,20 @@ const nextConfig: NextConfig = {
         key: "Expires",
         value: "0",
       },
+      {
+        key: "X-Robots-Tag",
+        value: "noindex, nofollow, noarchive",
+      },
     ];
 
     return [
       {
         source: "/",
-        headers: noCacheHeaders,
+        headers: noCacheAndNoIndexHeaders,
       },
       {
         source: "/:path((?!_next/static|_next/image).*)",
-        headers: noCacheHeaders,
+        headers: noCacheAndNoIndexHeaders,
       },
     ];
   },

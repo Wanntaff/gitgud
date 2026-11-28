@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const NO_CACHE_HEADERS: Record<string, string> = {
+const RESPONSE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
   "CDN-Cache-Control": "no-store",
   "Vercel-CDN-Cache-Control": "no-store",
   Pragma: "no-cache",
   Expires: "0",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 
+function applyHeaders(response: NextResponse): NextResponse {
+  for (const [key, value] of Object.entries(RESPONSE_HEADERS)) {
+    response.headers.set(key, value);
+  }
+  return response;
+}
+
 /**
- * Ensures all non-asset routes resolve cleanly to the single maintenance page
- * with strict no-store cache headers.
+ * Keeps `/` rendering the maintenance screen with strict no-store and noindex headers,
+ * lets `/robots.txt` allow crawling so Googlebot observes deindexing signals,
+ * and serves HTTP 410 Gone + maintenance screen for any removed legacy path (e.g. `/struktur`).
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,22 +28,19 @@ export function proxy(request: NextRequest) {
   if (pathname === "/favicon.ico") {
     return new NextResponse(null, {
       status: 204,
-      headers: NO_CACHE_HEADERS,
+      headers: RESPONSE_HEADERS,
     });
   }
 
-  if (pathname !== "/") {
-    return NextResponse.redirect(new URL("/", request.url), {
-      status: 307,
-      headers: NO_CACHE_HEADERS,
-    });
+  if (pathname === "/robots.txt" || pathname === "/") {
+    return applyHeaders(NextResponse.next());
   }
 
-  const response = NextResponse.next();
-  for (const [key, value] of Object.entries(NO_CACHE_HEADERS)) {
-    response.headers.set(key, value);
-  }
-  return response;
+  return applyHeaders(
+    NextResponse.rewrite(new URL("/", request.url), {
+      status: 410,
+    })
+  );
 }
 
 export const config = {
